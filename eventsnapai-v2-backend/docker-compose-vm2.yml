@@ -1,0 +1,169 @@
+networks:
+  eventsnapai-vm:
+    external: true
+
+services:
+
+  # ── Postgres Standby ───────────────────────────────────────────────────────
+  eventsnapai-postgres-standby:
+    image: ankane/pgvector:latest
+    container_name: eventsnapai-postgres-standby
+    restart: always
+    networks:
+      - eventsnapai-vm
+    ports:
+      - "0.0.0.0:5432:5432"
+    volumes:
+      - /opt/eventsnapai/postgres/data:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_DB=eventsnapai
+      - POSTGRES_USER=eventsnapai
+      - POSTGRES_PASSWORD=eventsnapai_db_pass_change_in_prod
+
+  # ── PgBouncer (Read-Only) ──────────────────────────────────────────────────
+  eventsnapai-pgbouncer-ro:
+    image: edoburu/pgbouncer:latest
+    container_name: eventsnapai-pgbouncer-ro
+    restart: always
+    networks:
+      - eventsnapai-vm
+    ports:
+      - "0.0.0.0:5433:5433"
+    volumes:
+      - /opt/eventsnapai/pgbouncer:/etc/pgbouncer
+    environment:
+      - AUTH_TYPE=scram-sha-256
+    depends_on:
+      - eventsnapai-postgres-standby
+
+  # ── Node.js App ────────────────────────────────────────────────────────────
+  eventsnapai-app:
+    image: eventsnapai-app:latest
+    container_name: eventsnapai-app
+    restart: always
+    networks:
+      - eventsnapai-vm
+    ports:
+      - "0.0.0.0:3002:3002"
+      - "0.0.0.0:9091:9091"
+    volumes:
+      - /opt/eventsnapai/tmp:/tmp/evsnap
+    env_file:
+      - /opt/eventsnapai/compose/.env
+    environment:
+      - VM_ID=vm2
+    depends_on:
+      - eventsnapai-postgres-standby
+      - eventsnapai-pgbouncer-ro
+
+  # ── Compression Worker ─────────────────────────────────────────────────────
+  eventsnapai-worker-compress:
+    image: eventsnapai-worker:latest
+    container_name: eventsnapai-worker-compress
+    restart: always
+    networks:
+      - eventsnapai-vm
+    ports:
+      - "0.0.0.0:9092:9092"
+    volumes:
+      - /opt/eventsnapai/tmp:/tmp/evsnap
+    env_file:
+      - /opt/eventsnapai/compose/.env
+    environment:
+      - WORKER_TYPE=compression
+      - WORKER_METRICS_PORT=9092
+      - VM_ID=vm2
+    depends_on:
+      - eventsnapai-postgres-standby
+      - eventsnapai-pgbouncer-ro
+
+  # ── Indexing Worker ────────────────────────────────────────────────────────
+  eventsnapai-worker-index:
+    image: eventsnapai-worker:latest
+    container_name: eventsnapai-worker-index
+    restart: always
+    networks:
+      - eventsnapai-vm
+    ports:
+      - "0.0.0.0:9093:9093"
+    volumes:
+      - /opt/eventsnapai/tmp:/tmp/evsnap
+    env_file:
+      - /opt/eventsnapai/compose/.env
+    environment:
+      - WORKER_TYPE=indexing
+      - WORKER_METRICS_PORT=9093
+      - VM_ID=vm2
+    depends_on:
+      - eventsnapai-postgres-standby
+      - eventsnapai-pgbouncer-ro
+
+  # ── InsightFace Sidecar ────────────────────────────────────────────────────
+  insightface-sidecar:
+    image: eventsnapai-insightface:latest
+    container_name: insightface-sidecar
+    restart: always
+    networks:
+      - eventsnapai-vm
+    ports:
+      - "0.0.0.0:8001:8001"
+    volumes:
+      - /opt/eventsnapai/models:/models/insightface
+    environment:
+      - CTX_ID=-1
+      - UVICORN_WORKERS=2
+      - DET_THRESHOLD=0.5
+      - DET_SIZE=640
+      - INSIGHTFACE_MODEL_DIR=/models/insightface
+
+  # ── Postgres Exporter ──────────────────────────────────────────────────────
+  eventsnapai-postgres-exporter:
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.15.0
+    container_name: eventsnapai-postgres-exporter
+    restart: always
+    networks:
+      - eventsnapai-vm
+    ports:
+      - "0.0.0.0:9187:9187"
+    environment:
+      - DATA_SOURCE_NAME=postgresql://eventsnapai:eventsnapai_db_pass_change_in_prod@eventsnapai-postgres-standby:5432/eventsnapai?sslmode=disable
+    depends_on:
+      - eventsnapai-postgres-standby
+
+  # ── node_exporter ──────────────────────────────────────────────────────────
+  eventsnapai-node-exporter:
+    image: prom/node-exporter:v1.8.0
+    container_name: eventsnapai-node-exporter
+    restart: always
+    network_mode: host
+    pid: host
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+    command:
+      - --path.procfs=/host/proc
+      - --path.sysfs=/host/sys
+      - --path.rootfs=/rootfs
+      - --web.listen-address=:9100
+      - --collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)
+
+  # ── cAdvisor ───────────────────────────────────────────────────────────────
+  eventsnapai-cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    container_name: eventsnapai-cadvisor
+    restart: always
+    networks:
+      - eventsnapai-vm
+    ports:
+      - "0.0.0.0:8080:8080"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+      - /dev/disk:/dev/disk:ro
+    command:
+      - --housekeeping_interval=30s
+      - --docker_only=true
+    privileged: true

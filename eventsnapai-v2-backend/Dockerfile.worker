@@ -1,0 +1,22 @@
+# ── EventSnapAI Worker ────────────────────────────────────────────────────────
+# Same base as app image. Role controlled by WORKER_TYPE env var.
+FROM node:20-alpine
+
+RUN apk add --no-cache python3 make g++
+
+WORKDIR /app
+
+COPY package*.json ./
+RUN npm ci --omit=dev
+
+# Workers only need src/ — no public/ frontend files
+COPY src/ ./src/
+
+RUN mkdir -p /tmp/evsnap /tmp/evsnap/failed
+
+# Metrics port — set per container:
+#   WORKER_TYPE=compression  WORKER_METRICS_PORT=9092
+#   WORKER_TYPE=indexing     WORKER_METRICS_PORT=9093
+EXPOSE 9092
+
+CMD ["node", "src/workers/main.js"]

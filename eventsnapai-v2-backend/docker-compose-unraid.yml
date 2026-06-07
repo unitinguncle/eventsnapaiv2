@@ -1,0 +1,159 @@
+networks:
+  eventsnapai-backend:
+    external: true
+  eventsnapai-monitoring:
+    external: true
+
+services:
+
+  # ── Redis ──────────────────────────────────────────────────────────────────
+  eventsnapai-redis:
+    image: redis:7.2-alpine
+    container_name: eventsnapai-redis
+    restart: always
+    networks:
+      - eventsnapai-backend
+    ports:
+      - "192.168.1.10:6379:6379"
+    volumes:
+      - /mnt/user/appdata/eventsnapai/redis/data:/data
+    command: >
+      redis-server
+      --appendonly yes
+      --appendfsync everysec
+      --save 900 1
+      --save 300 10
+      --maxmemory 4gb
+      --maxmemory-policy allkeys-lru
+      --databases 5
+
+  # ── SeaweedFS Master ───────────────────────────────────────────────────────
+  eventsnapai-seaweedfs-master:
+    image: chrislusf/seaweedfs:latest
+    container_name: eventsnapai-seaweedfs-master
+    restart: always
+    networks:
+      - eventsnapai-backend
+    ports:
+      - "192.168.1.10:9333:9333"
+      - "192.168.1.10:19333:19333"
+    volumes:
+      - /mnt/user/appdata/eventsnapai/seaweedfs/master:/data
+    command: >
+      master
+      -port=9333
+      -mdir=/data
+      -defaultReplication=001
+      -metricsPort=9324
+
+  # ── SeaweedFS Volume ───────────────────────────────────────────────────────
+  eventsnapai-seaweedfs-volume:
+    image: chrislusf/seaweedfs:latest
+    container_name: eventsnapai-seaweedfs-volume
+    restart: always
+    networks:
+      - eventsnapai-backend
+    ports:
+      - "192.168.1.10:8090:8080"
+      - "192.168.1.10:18080:18080"
+    volumes:
+      - /mnt/user/appdata/eventsnapai/seaweedfs/volume1:/data
+    command: >
+      volume
+      -port=8080
+      -dir=/data
+      -max=50
+      -mserver=eventsnapai-seaweedfs-master:9333
+      -dataCenter=dc1
+      -rack=rack1
+      -metricsPort=9325
+    depends_on:
+      - eventsnapai-seaweedfs-master
+
+  # ── SeaweedFS Filer ────────────────────────────────────────────────────────
+  eventsnapai-seaweedfs-filer:
+    image: chrislusf/seaweedfs:latest
+    container_name: eventsnapai-seaweedfs-filer
+    restart: always
+    networks:
+      - eventsnapai-backend
+    ports:
+      - "192.168.1.10:8888:8888"
+      - "192.168.1.10:18888:18888"
+      - "192.168.1.10:8333:8333"
+    volumes:
+      - /mnt/user/appdata/eventsnapai/seaweedfs/filer:/etc/seaweedfs
+    command: >
+      filer
+      -port=8888
+      -master=eventsnapai-seaweedfs-master:9333
+      -s3
+      -s3.port=8333
+      -s3.config=/etc/seaweedfs/s3.json
+      -metricsPort=9326
+    depends_on:
+      - eventsnapai-seaweedfs-master
+      - eventsnapai-seaweedfs-volume
+
+  # ── Redis Exporter ─────────────────────────────────────────────────────────
+  eventsnapai-redis-exporter:
+    image: oliver006/redis_exporter:v1.62.0
+    container_name: eventsnapai-redis-exporter
+    restart: always
+    networks:
+      - eventsnapai-backend
+      - eventsnapai-monitoring
+    ports:
+      - "192.168.1.10:9121:9121"
+    environment:
+      - REDIS_ADDR=redis://eventsnapai-redis:6379
+    depends_on:
+      - eventsnapai-redis
+
+  # ── cAdvisor ───────────────────────────────────────────────────────────────
+  eventsnapai-cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    container_name: eventsnapai-cadvisor
+    restart: always
+    networks:
+      - eventsnapai-monitoring
+    ports:
+      - "192.168.1.10:8081:8080"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+      - /dev/disk:/dev/disk:ro
+    command:
+      - --housekeeping_interval=30s
+      - --docker_only=true
+    privileged: true
+
+  # ── Nginx Load Balancer ────────────────────────────────────────────────────
+  eventsnapai-nginx:
+    image: nginx:1.25-alpine
+    container_name: eventsnapai-nginx
+    restart: always
+    networks:
+      - eventsnapai-backend
+    ports:
+      - "0.0.0.0:8880:80"
+      - "0.0.0.0:8843:443"
+    volumes:
+      - /mnt/user/appdata/eventsnapai/nginx/conf:/etc/nginx/conf.d:ro
+
+  # ── Nginx Exporter ─────────────────────────────────────────────────────────
+  eventsnapai-nginx-exporter:
+    image: nginx/nginx-prometheus-exporter:1.1.0
+    container_name: eventsnapai-nginx-exporter
+    restart: always
+    networks:
+      - eventsnapai-backend
+      - eventsnapai-monitoring
+    ports:
+      - "192.168.1.10:9113:9113"
+    command:
+      - -nginx.scrape-uri=http://eventsnapai-nginx:80/stub_status
+    depends_on:
+      - eventsnapai-nginx
