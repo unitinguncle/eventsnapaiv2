@@ -83,7 +83,7 @@ UBUNTU VM-1 (UbuntuServer) — hosted on Unraid
   vCPUs:   4
   RAM:     8 GB (→ 30 GB when RTX 3060 arrives and GPU is passed through)
   Disk:    200 GB vDisk
-  LAN IP:  192.168.1.147
+  LAN IP:  192.168.1.12
   User:    pshivam
   Role:    Node.js app, compression worker, indexing worker,
            InsightFace sidecar (CPU), Postgres PRIMARY, PgBouncer RW
@@ -158,7 +158,7 @@ UNRAID (192.168.1.10)
                  8000    Portainer CE                      pre-existing
                  9000    Portainer CE                      pre-existing
 
-VM-1 (192.168.1.147)
+VM-1 (192.168.1.12)
                  3002    Node.js app (HTTP + WebSocket)    ⏳ pending
                  5432    Postgres PRIMARY                  ✅ deployed
                  5433    PgBouncer RW                      ✅ deployed
@@ -189,21 +189,21 @@ VM-2 (192.168.1.87)
 FROM                      TO                         VIA                  PORT
 ─────────────────────────────────────────────────────────────────────────────
 Browser / Mobile          Nginx (Unraid)             LAN / Internet        8880
-Nginx                     VM-1 Node.js               192.168.1.147         3002
+Nginx                     VM-1 Node.js               192.168.1.12          3002
 Nginx                     VM-2 Node.js               192.168.1.87          3002
 VM-1 Node.js              Redis                      192.168.1.10          6379
 VM-2 Node.js              Redis                      192.168.1.10          6379
 VM-1 Worker               Redis                      192.168.1.10          6379
 VM-2 Worker               Redis                      192.168.1.10          6379
 VM-1 Node.js              Postgres PRIMARY (PgB)     localhost PgBouncer   5433
-VM-2 Node.js              Postgres PRIMARY (PgB)     192.168.1.147         5433 (writes)
+VM-2 Node.js              Postgres PRIMARY (PgB)     192.168.1.12          5433 (writes)
 VM-2 Node.js              Postgres STANDBY (PgB)     localhost PgBouncer   5433 (reads)
 VM-1 Node.js (search)     Postgres STANDBY (PgB)     192.168.1.87          5433 (reads, fallback)
 VM-1 Worker               InsightFace sidecar        localhost             8001
 VM-2 Worker               InsightFace sidecar        localhost             8001
 VM-1/2 Node.js            SeaweedFS S3 API            192.168.1.10          8333
 VM-1/2 Worker             SeaweedFS S3 API            192.168.1.10          8333
-SeaweedFS filer           Postgres PRIMARY           192.168.1.147          5432 (filer metadata)
+SeaweedFS filer           Postgres PRIMARY           192.168.1.12           5432 (filer metadata)
 Socket.io (VM-1)          Redis pub/sub db:3          192.168.1.10          6379
 Socket.io (VM-2)          Redis pub/sub db:3          192.168.1.10          6379
 Prometheus                All exporters              respective IPs         various
@@ -278,7 +278,7 @@ db:4  Replica lag cache    (10s TTL entries, volatile)
 
 **filer.toml** — TODO: must be created before SeaweedFS filer can store metadata in Postgres.
 Path: `/mnt/user/appdata/eventsnapai/seaweedfs/filer/filer.toml`
-Points at: VM-1 Postgres `192.168.1.147:5432`, database `seaweedfs_filer`, user `seaweedfs_filer`
+Points at: VM-1 Postgres `192.168.1.12:5432`, database `seaweedfs_filer`, user `seaweedfs_filer`
 
 **Cold tier** — TODO post-launch: configure `weed shell` to move volumes older than 15 days to cold storage path.(need to discuss on no of days)
 
@@ -302,7 +302,7 @@ Prometheus and Grafana already run on Unraid for the Immich deployment. EventSna
 
 ## 6. Infrastructure: Ubuntu VM-1 (Primary)
 
-**LAN IP:** `192.168.1.147`
+**LAN IP:** `192.168.1.12`
 **Hostname:** vserver
 **User:** pshivam
 **Docker network:** `eventsnapai-vm` (10.10.1.0/24)
@@ -450,7 +450,7 @@ FREE FOR EVENTSNAPAI: 3002, 8001, 9091, 9092, 9093
 ```
 VM-1 PRIMARY:    pg_stat_replication shows client_addr=192.168.1.87, state=streaming
 VM-2 STANDBY:    pg_is_in_recovery() = t, sent_lsn = replay_lsn (zero lag)
-Connection:      primary_conninfo in postgresql.auto.conf → 192.168.1.147:5432
+Connection:      primary_conninfo in postgresql.auto.conf → 192.168.1.12:5432
 pg_basebackup:   run once from VM-2 using replicator user
 standby.signal:  present at /opt/eventsnapai/postgres/data/standby.signal
 ```
@@ -747,7 +747,7 @@ JWT_EXPIRES_IN=6h
 VISITOR_JWT_EXPIRES_IN=6h
 
 # Postgres
-POSTGRES_PRIMARY_URL=postgresql://eventsnapai:eventsnapai_db_pass_change_in_prod@192.168.1.147:5433/eventsnapai
+POSTGRES_PRIMARY_URL=postgresql://eventsnapai:eventsnapai_db_pass_change_in_prod@192.168.1.12:5433/eventsnapai
 POSTGRES_REPLICA_URL=postgresql://eventsnapai:eventsnapai_db_pass_change_in_prod@192.168.1.87:5433/eventsnapai
 POSTGRES_REPLICA_LAG_THRESHOLD_MS=2000     CHANGE_IN_PROD: 500
 REPLICA_LAG_CACHE_TTL_S=10
@@ -952,7 +952,7 @@ docker compose -f docker-compose-vm1.yml up -d
 Verify:
 ```bash
 docker ps --format "table {{.Names}}\t{{.Status}}" | grep eventsnapai
-curl http://192.168.1.147:3002/health
+curl http://192.168.1.12:3002/health
 ```
 
 Expected: `{"status":"ok","db":"connected","version":"2.0.0"}`
@@ -971,7 +971,7 @@ Same as steps 2–4 but:
 
 ```bash
 # SCP .env from VM-1
-scp pshivam@192.168.1.147:/opt/eventsnapai/compose/.env /opt/eventsnapai/compose/.env
+scp pshivam@192.168.1.12:/opt/eventsnapai/compose/.env /opt/eventsnapai/compose/.env
 # Edit VM_ID=vm2
 nano /opt/eventsnapai/compose/.env
 ```
@@ -984,7 +984,7 @@ On Unraid, create the filer config so SeaweedFS stores its metadata in Postgres:
 cat > /mnt/user/appdata/eventsnapai/seaweedfs/filer/filer.toml << 'EOF'
 [postgres2]
 enabled = true
-hostname = "192.168.1.147"
+hostname = "192.168.1.12"
 port = 5432
 username = "seaweedfs_filer"
 password = "seaweedfs_filer_pass_change_in_prod"
@@ -1019,7 +1019,7 @@ curl -X POST http://192.168.1.10:9090/-/reload
 
 In existing Grafana (port 3000):
 1. Add datasource: Prometheus at `http://prometheus:9090`
-2. Add datasource: PostgreSQL at `192.168.1.147:5433`, db=eventsnapai, user=grafana_readonly
+2. Add datasource: PostgreSQL at `192.168.1.12:5433`, db=eventsnapai, user=grafana_readonly
 3. Create folder "EventSnapAI"
 4. Import dashboard JSON files from `monitoring/grafana/` (to be generated)
 
@@ -1097,7 +1097,7 @@ docker run --rm \
   -e PGPASSWORD=replicator_pass_change_in_prod \
   -v /opt/eventsnapai/postgres/data:/var/lib/postgresql/data \
   ankane/pgvector:latest \
-  pg_basebackup -h 192.168.1.147 -U replicator -D /var/lib/postgresql/data -P -Xs -R
+  pg_basebackup -h 192.168.1.12 -U replicator -D /var/lib/postgresql/data -P -Xs -R
 
 # Start stack
 docker compose -f docker-compose-vm2.yml up -d

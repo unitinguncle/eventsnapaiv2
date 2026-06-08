@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>RaidCloud EventSnapAI — Client</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+<header>
+  <div style="display:flex;align-items:center;gap:10px">
+    <img src="/assets/Raidcloud logo black.png" alt="RaidCloud" style="height:28px">
+    <span style="font-size:14px;color:var(--accent);font-weight:600">EventSnapAI</span>
+    <span style="font-size:12px;color:var(--muted);font-weight:400">Client</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:10px">
+    <span id="hdr-user" style="font-size:13px;color:var(--muted)"></span>
+    <button id="cli-bell-btn" onclick="toggleCliNotifPanel()" style="
+      background:none; border:none; cursor:pointer; position:relative;
+      color:var(--text); font-size:20px; padding:4px 8px;
+    " title="Notifications">
+      🔔
+      <span id="cli-notif-badge" style="
+        display:none; position:absolute; top:0; right:0;
+        width:9px; height:9px; border-radius:50%; background:#ef4444;
+      "></span>
+    </button>
+    <button class="btn btn-sm" onclick="logout()">Sign out</button>
+  </div>
+</header>
+
+<main id="main-app">
+  <div id="alert-banner" class="alert" style="display:none"></div>
+
+  <!-- Event list (shown if user has > 1 event) -->
+  <div id="events-view">
+    <div class="section-header">
+      <div class="section-title">My Events</div>
+    </div>
+    <div id="events-list" class="event-grid"></div>
+  </div>
+
+  <!-- Event detail -->
+  <div id="event-detail" style="display:none">
+    <div class="section-header" style="margin-top:.5rem">
+      <div>
+        <div class="section-title" id="detail-name"></div>
+        <div style="font-size:13px;color:var(--muted);margin-top:2px" id="detail-bucket"></div>
+      </div>
+      <button class="btn btn-sm" id="back-btn" onclick="closeDetail()" style="display:none">Back</button>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-card"><div class="stat-value" id="stat-total">—</div><div class="stat-label">Photos</div></div>
+      <div class="stat-card"><div class="stat-value" id="stat-faces">—</div><div class="stat-label">With Faces</div></div>
+      <div class="stat-card"><div class="stat-value" id="stat-favs">—</div><div class="stat-label">Favorites</div></div>
+      <div class="stat-card" id="stat-paid-card" style="display:none">
+        <div class="stat-value" id="stat-paid-count" style="color:#16a34a">0</div>
+        <div class="stat-label">Purchased</div>
+        <button id="dl-all-paid-btn" onclick="downloadAllPaidPhotos()" style="display:none;margin-top:4px;font-size:10px;height:22px;padding:0 8px;background:#16a34a;color:#fff;border:none;border-radius:10px;cursor:pointer;font-weight:600">⬇ Download All</button>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="library" onclick="switchTab('library')">Library</button>
+      <button class="tab" data-tab="favorites" onclick="switchTab('favorites')">Favorites</button>
+      <button class="tab" data-tab="album" onclick="switchTab('album')">Album 📚</button>
+      <button class="tab" data-tab="qrsearch" onclick="switchTab('qrsearch')">Find My Photos</button>
+      <button class="tab" data-tab="share" onclick="switchTab('share')">Share</button>
+    </div>
+
+    <div id="tab-library">
+      <div id="photo-library"></div>
+    </div>
+
+    <div id="tab-favorites" style="display:none">
+      <div id="fav-toolbar" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:8px">
+        <div id="fav-count" style="font-size:13px;color:var(--muted)"></div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <button class="btn btn-sm" id="fav-select-btn" onclick="toggleFavSelectMode()" style="display:none">☑ Select</button>
+          <button class="btn btn-sm btn-primary" id="dl-all-favs" onclick="downloadAllFavs()" style="display:none">⬇ Download All</button>
+        </div>
+      </div>
+      <div id="fav-library"></div>
+    </div>
+
+    <div id="tab-album" style="display:none">
+      <!-- non-premium gate -->
+      <div id="cli-album-gate" style="display:none;padding:2rem 1rem;text-align:center">
+        <div style="font-size:40px;margin-bottom:.5rem">🔒</div>
+        <div style="font-weight:600;font-size:15px;margin-bottom:.5rem">Album is a Premium Feature</div>
+        <div style="font-size:13px;color:var(--muted)">Your event manager needs to enable the album feature.</div>
+      </div>
+      <!-- album content -->
+      <div id="cli-album-content" style="display:none">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:8px">
+          <div id="cli-album-count" style="font-size:13px;color:var(--muted)"></div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <button class="btn btn-sm" id="album-select-btn" onclick="toggleAlbumSelectMode()" style="display:none">☑ Select</button>
+            <button class="btn btn-sm btn-primary" id="dl-cli-album" onclick="downloadCliAlbum()" style="display:none">⬇ Download All</button>
+          </div>
+        </div>
+        <div id="cli-album-library"></div>
+      </div>
+    </div>
+
+    <div id="tab-share" style="display:none">
+      <div class="qr-box">
+        <div class="qr-wrap">
+          <img id="share-qr-img" src="" alt="Event QR Code" width="220" height="220" style="display:block;border-radius:8px;border:8px solid #fff;box-shadow:0 2px 12px rgba(0,0,0,.12)">
+          <img class="qr-logo-overlay" src="/assets/Raidcloud logo black.png" alt="RaidCloud">
+        </div>
+        <div class="qr-event-label" id="share-qr-event-name"></div>
+        <div class="qr-brand-label">EventSnapAI <span style="color:#C9A84C">by RaidCloud</span></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:.75rem">
+          <button class="btn btn-sm" onclick="downloadClientQR()">⬇ Download QR</button>
+          <button class="btn btn-sm" onclick="copyClientQR()">🔗 Copy link</button>
+          <button class="btn btn-sm btn-primary" onclick="shareClientQR()">📤 Share</button>
+        </div>
+      </div>
+      <p style="font-size:13px;color:var(--muted);margin-top:1rem;text-align:center">Share this link or QR code so visitors can find their photos from this event.</p>
+    </div>
+
+    <div id="tab-qrsearch" style="display:none">
+      <!-- Welcome state -->
+      <div id="qr-welcome" class="qr-search-area">
+        <div style="font-size:40px">📷</div>
+        <div style="font-size:17px;font-weight:600">Find photos of yourself</div>
+        <div style="font-size:14px;color:var(--muted);max-width:320px">Take a quick selfie and our AI will scan all event photos to find the ones with you in them.</div>
+        <button class="btn btn-primary" onclick="startCamera()" style="max-width:260px">Scan My Face</button>
+        <p style="font-size:11px;color:var(--hint);max-width:260px">Your selfie is only used for searching and is never stored.</p>
+      </div>
+      <!-- Camera state -->
+      <div id="qr-camera" style="display:none" class="qr-search-area">
+        <div class="cam-preview">
+          <video id="video" autoplay playsinline muted></video>
+          <div class="face-guide"></div>
+        </div>
+        <div style="font-size:13px;color:var(--muted)">Centre your face and tap the button</div>
+        <button class="capture-btn" onclick="capturePhoto()"></button>
+        <button class="btn btn-sm" onclick="cancelCamera()">Cancel</button>
+      </div>
+      <!-- Processing -->
+      <div id="qr-processing" style="display:none">
+        <div class="process-card">
+          <div style="font-size:36px;margin-bottom:.75rem">🔍</div>
+          <div style="font-size:17px;font-weight:600;margin-bottom:.5rem">Searching photos…</div>
+          <div style="font-size:14px;color:var(--muted)">Scanning all event photos for your face</div>
+          <div class="process-dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+        </div>
+      </div>
+      <!-- Results -->
+      <div id="qr-results" style="display:none">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
+          <div id="qr-result-count" style="font-size:14px;font-weight:500"></div>
+          <button class="btn btn-sm" onclick="resetSearch()">Search Again</button>
+        </div>
+        <div id="qr-result-grid" class="photo-grid"></div>
+        <div id="qr-result-empty" style="display:none" class="empty">
+          <div class="empty-icon">😔</div>
+          <div class="empty-title">No photos found</div>
+          <div style="font-size:13px;color:var(--muted);margin-top:.5rem">Try again with better lighting facing the camera directly.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer style="margin-top: auto; padding: 1.5rem 1rem; text-align: center; border-top: 1px solid var(--border); opacity: 0.8;">
+  <div style="font-size: 13px; color: var(--muted); margin-bottom: 6px;">
+    <strong style="color: var(--accent);">EventSnapAI</strong> v1.2.0 by <strong style="font-weight: 600; color:var(--accent);">RaidCloud</strong>
+  </div>
+  <div style="font-size: 12px; color: var(--hint);">
+    <a href="mailto:info@raidcloud.in" style="color: inherit; text-decoration: underline;">info@raidcloud.in</a> • © 2026-27
+  </div>
+</footer>
+
+</div>
+
+<!-- Lightbox -->
+<div class="lb" id="lb">
+  <button class="lb-close" onclick="closeLb()">✕</button>
+  <button id="lb-prev" class="lb-nav lb-nav-prev" onclick="lbNavigate(-1)" style="display:none">❮</button>
+  <div class="lb-img-wrap">
+    <img id="lb-img" src="" alt="Photo">
+    <!-- Loading spinner: visible while full-res image loads asynchronously -->
+    <div id="lb-spinner" class="lb-spinner" style="display:none">
+      <div class="lb-spinner-ring"></div>
+    </div>
+  </div>
+  <button id="lb-next" class="lb-nav lb-nav-next" onclick="lbNavigate(1)" style="display:none">❯</button>
+  <div class="lb-bar">
+    <button id="lb-fav-btn" class="lb-btn" onclick="toggleLbFav()">&#x2661; Favorite</button>
+    <button id="lb-album-btn" class="lb-btn" onclick="toggleLbAlbum()" style="display:none">&#x1F4D6; Album</button>
+    <button id="lb-download-btn" class="lb-btn" onclick="downloadCurrentPhoto()">&#x2B07; Download</button>
+    <button class="lb-btn" onclick="closeLb()">Close</button>
+  </div>
+</div>
+
+<canvas id="cap-canvas" style="display:none"></canvas>
+
+<!-- Access revoked overlay (NEW: Stage 5.0) -->
+<div class="access-overlay" id="access-overlay">
+  <div style="font-size:48px">🚫</div>
+  <h2>Access Blocked</h2>
+  <p id="access-msg">Access to this event has been disabled by the administrator. Please contact the event manager for assistance.</p>
+  <button class="btn btn-primary" onclick="logout()">Return to Login</button>
+</div>
+
+<!-- Session Expired Overlay -->
+<div class="access-overlay" id="session-expired-overlay">
+  <div style="font-size:48px">⏳</div>
+  <h2>Session Expired</h2>
+  <p>Your session has expired. Please log in again to continue.</p>
+  <button class="btn btn-primary" onclick="logout()">Return to Login</button>
+</div>
+
+<!-- Buy Now Modal -->
+<div class="modal-bd" id="buy-now-modal">
+  <div class="modal buy-modal">
+    <div class="buy-modal-header">
+      <span class="buy-modal-icon">📸</span>
+      <div class="buy-modal-title">Purchase Photo</div>
+      <div class="buy-modal-sub">Download high-quality photo for your memories</div>
+    </div>
+    <div class="buy-modal-details">
+      <div class="buy-detail-row">
+        <span>Photos selected</span>
+        <span id="buy-modal-count" class="buy-detail-val">1</span>
+      </div>
+      <div class="buy-detail-row">
+        <span>Price per photo</span>
+        <span id="buy-modal-price" class="buy-detail-val">₹0</span>
+      </div>
+      <div class="buy-detail-row buy-total-row">
+        <span>Total</span>
+        <span id="buy-modal-total" class="buy-total-val">₹0</span>
+      </div>
+    </div>
+    <div class="buy-modal-actions">
+      <button class="btn" onclick="closeBuyNowModal()">Cancel</button>
+      <button id="buy-modal-confirm" class="btn buy-pay-btn" onclick="initiateRazorpayCheckout()">💳 Pay Now</button>
+    </div>
+    <div class="buy-modal-footer">Secure payment via Razorpay · Full-resolution download</div>
+  </div>
+</div>
+
+<script src="script.js?v=2"></script>
+
+<div id="cli-notif-panel" style="
+  display:none; position:fixed; top:0; right:0; width:360px; height:100vh;
+  background:var(--surface,#1e1e2e); border-left:1px solid var(--border);
+  z-index:9990; overflow-y:auto; padding:24px 20px; box-shadow:-8px 0 32px rgba(0,0,0,0.4);
+">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px">
+    <h3 style="margin:0">Notifications</h3>
+    <button onclick="toggleCliNotifPanel()" style="background:none;border:none;color:var(--hint);font-size:20px;cursor:pointer">×</button>
+  </div>
+  <div style="display:flex;gap:8px;margin-bottom:16px">
+    <button class="btn btn-sm" onclick="filterCliNotif('all')" id="cn-filter-all">All</button>
+    <button class="btn btn-sm" onclick="filterCliNotif('unread')" id="cn-filter-unread">Unread</button>
+    <button class="btn btn-sm" onclick="filterCliNotif('pinned')" id="cn-filter-pinned">Pinned</button>
+  </div>
+  <div id="cli-notif-list"></div>
+</div>
+
+<div id="cli-notif-toast" style="
+  display:none; position:fixed; top:20px; right:20px; z-index:99990;
+  background:var(--surface,#1e1e2e); border:1px solid var(--border); border-radius:12px;
+  padding:14px 18px; max-width:320px; box-shadow:0 8px 32px rgba(0,0,0,0.5);
+  animation: slideInRight 0.3s ease;
+">
+  <div style="display:flex;align-items:flex-start;gap:12px">
+    <span style="font-size:20px">🔔</span>
+    <div style="flex:1">
+      <div id="cli-toast-title" style="font-weight:600;font-size:14px;color:var(--text)"></div>
+      <div id="cli-toast-body" style="font-size:13px;color:var(--hint);margin-top:4px"></div>
+    </div>
+    <button onclick="closeCliToast()" style="background:none;border:none;color:var(--hint);cursor:pointer;font-size:16px">×</button>
+  </div>
+</div>
+<script src="/assets/feedback-widget.js"></script>
+</body>
+</html>

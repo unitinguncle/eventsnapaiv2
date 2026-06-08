@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>RaidCloud EventSnapAI — Find your photos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- Splash -->
+<div id="splash-screen">
+  <img src="/assets/Raidcloud logo black.png" alt="RaidCloud">
+  <p>Finding your event…</p>
+</div>
+
+<!-- Loading -->
+<div class="screen" id="loading-screen">
+  <div class="spinner-lg"></div>
+  <p style="color:var(--muted);font-size:14px">Loading event…</p>
+</div>
+
+<!-- Error -->
+<div class="screen" id="error-screen">
+  <div class="err-card">
+    <p id="error-msg">Something went wrong.</p>
+    <button class="btn btn-outline btn-sm" style="width:100%;max-width:none" onclick="location.reload()">Try again</button>
+  </div>
+</div>
+
+<!-- Welcome -->
+<div class="screen" id="welcome-screen">
+  <div style="margin-bottom:1rem"><img src="/assets/Raidcloud logo black.png" alt="RaidCloud" style="height:48px"></div>
+  <div class="event-title" id="welcome-name">Event Photos</div>
+  <div class="event-sub">Find photos of yourself from this event</div>
+  <button class="btn btn-primary" onclick="startCamera()">
+    <span>📷</span> Scan your face
+  </button>
+  <p style="font-size:12px;color:var(--hint);margin-top:1.5rem;max-width:280px">Your selfie is used only to find your photos and is never stored.</p>
+</div>
+
+<!-- Camera -->
+<div class="screen" id="camera-screen" style="position:relative;overflow:hidden">
+  <video id="video" autoplay playsinline muted></video>
+  <div class="face-guide"></div>
+  <div class="cam-overlay">
+    <div class="cam-hint">Centre your face in the oval and tap the button</div>
+    <button id="capture-btn" onclick="capturePhoto()"></button>
+    <button id="cancel-cam" onclick="cancelCamera()">Cancel</button>
+  </div>
+</div>
+
+<!-- Processing -->
+<div class="screen" id="processing-screen">
+  <div class="process-card">
+    <div class="process-icon">🔍</div>
+    <div class="process-title">Searching photos…</div>
+    <div class="process-sub">Scanning all event photos for your face</div>
+    <div class="process-dots"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+  </div>
+</div>
+
+<!-- Results -->
+<div class="screen" id="results-screen">
+  <div class="results-header">
+    <div class="results-event" id="results-event-name">Your photos</div>
+    <button class="btn-outline btn-sm btn" onclick="resetApp()" style="flex-shrink:0">Search again</button>
+  </div>
+
+  <div class="tabs-bar">
+    <button class="vtab active" data-panel="panel-mine" onclick="switchVTab(this,'panel-mine')">
+      My photos <span id="badge-mine" style="font-size:11px;opacity:.7"></span>
+    </button>
+    <button class="vtab" data-panel="panel-general" onclick="switchVTab(this,'panel-general')">
+      General <span id="badge-general" style="font-size:11px;opacity:.7"></span>
+    </button>
+    <button class="vtab" data-panel="panel-favs" onclick="switchVTab(this,'panel-favs')">
+      Favorites <span id="badge-favs" style="font-size:11px;opacity:.7"></span>
+    </button>
+  </div>
+
+  <!-- My photos panel -->
+  <div class="tab-panel active" id="panel-mine">
+    <div class="tab-toolbar">
+      <div class="tab-count" id="count-mine"></div>
+      <div style="display:flex;gap:8px">
+        <button class="btn-outline btn-sm btn" id="btn-select-mine" onclick="toggleSelectMode('mine')" style="display:none">Select</button>
+        <button class="btn-dl" id="btn-dl-all-mine" onclick="downloadAll('mine')" style="display:none">⬇ Download all</button>
+      </div>
+    </div>
+    <div class="photo-grid" id="grid-mine"></div>
+    <div id="empty-mine" class="empty-state" style="display:none">
+      <div class="empty-icon">😔</div>
+      <div class="empty-title">No photos found</div>
+      <div class="empty-sub">We couldn't find photos with your face. Try again with better lighting facing the camera directly.</div>
+      <button class="btn btn-primary" style="margin:0 auto" onclick="resetApp()">Try again</button>
+    </div>
+  </div>
+
+  <!-- General panel -->
+  <div class="tab-panel" id="panel-general">
+    <div class="tab-toolbar">
+      <div class="tab-count" id="count-general"></div>
+      <div style="display:flex;gap:8px">
+        <button class="btn-outline btn-sm btn" id="btn-select-general" onclick="toggleSelectMode('general')" style="display:none">Select</button>
+        <button class="btn-dl" id="btn-dl-all-general" onclick="downloadAll('general')" style="display:none">⬇ Download all</button>
+      </div>
+    </div>
+    <div class="photo-grid" id="grid-general"></div>
+    <div id="empty-general" class="empty-state" style="display:none">
+      <div class="empty-icon">🖼️</div>
+      <div class="empty-title">No general photos</div>
+      <div class="empty-sub">No general photos have been added to this event yet.</div>
+    </div>
+  </div>
+
+  <!-- Favorites panel -->
+  <div class="tab-panel" id="panel-favs">
+    <div class="tab-toolbar">
+      <div class="tab-count" id="count-favs"></div>
+      <div style="display:flex;gap:8px">
+        <button class="btn-outline btn-sm btn" id="btn-select-favs" onclick="toggleSelectMode('favs')" style="display:none">Select</button>
+        <button class="btn-dl" id="btn-dl-all-favs" onclick="downloadAll('favs')" style="display:none">⬇ Download all</button>
+      </div>
+    </div>
+    <div class="photo-grid" id="grid-favs"></div>
+    <div id="empty-favs" class="empty-state" style="display:none">
+      <div class="empty-icon">⭐</div>
+      <div class="empty-title">No highlights yet</div>
+      <div class="empty-sub">The event host hasn't marked any photos as highlights yet.</div>
+    </div>
+    </div>
+  </div>
+</div>
+
+<!-- Selection bar -->
+<div class="sel-bar" id="sel-bar">
+  <div class="sel-info"><span id="sel-count">0</span> selected</div>
+  <div style="display:flex;gap:8px">
+    <button class="btn-outline btn-sm btn" onclick="clearSelection()">Clear</button>
+    <button class="btn-dl" onclick="downloadSelected()">⬇ Download</button>
+  </div>
+</div>
+
+<!-- Lightbox -->
+<div class="lb" id="lb">
+  <button class="lb-close" onclick="closeLb()">✕</button>
+  <button id="lb-prev" class="lb-nav lb-nav-prev" onclick="lbNavigate(-1)" style="display:none">❮</button>
+  <div class="lb-img-wrap">
+    <img id="lb-img" src="" alt="Photo">
+    <div id="lb-spinner" class="lb-spinner" style="display:none">
+      <div class="lb-spinner-ring"></div>
+    </div>
+  </div>
+  <button id="lb-next" class="lb-nav lb-nav-next" onclick="lbNavigate(1)" style="display:none">❯</button>
+  <div class="lb-bar">
+    <button id="lb-dl" class="lb-btn" onclick="downloadCurrentPhoto()">⬇ Download</button>
+    <button class="lb-btn" onclick="closeLb()">Close</button>
+  </div>
+</div>
+
+<canvas id="cap-canvas" style="display:none"></canvas>
+
+<!-- ▶ Member Login Screen (collaborative events only) -->
+<div class="screen" id="member-login-screen">
+  <div style="margin-bottom:1rem"><img src="/assets/Raidcloud logo black.png" alt="RaidCloud" style="height:44px"></div>
+  <div class="event-title" id="login-event-name">Group Album</div>
+  <div class="event-sub">Sign in to access the group photos</div>
+  <div class="login-card">
+    <div id="m-login-err" class="login-err" style="display:none"></div>
+    <input type="text" id="m-username" placeholder="Username" autocomplete="username" autocorrect="off" autocapitalize="none">
+    <input type="password" id="m-password" placeholder="Password" autocomplete="current-password">
+    <button class="btn btn-primary" id="m-login-btn" style="width:100%;margin-top:.25rem" onclick="memberLogin()">Sign In →</button>
+  </div>
+  <p style="font-size:12px;color:var(--hint);margin-top:1.5rem;max-width:280px;text-align:center">Ask your trip organizer for your username and password.</p>
+</div>
+
+<!-- ▶ Member Portal (4-tab interface) -->
+<div id="member-screen" style="display:none;flex-direction:column;min-height:100vh">
+  <div class="member-header">
+    <div class="member-event-name" id="m-event-name">Group Album</div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <span id="m-user-display" style="font-size:13px;color:var(--muted)"></span>
+      <button class="btn btn-outline btn-sm" onclick="memberLogout()">Sign out</button>
+    </div>
+  </div>
+  <div class="tabs-bar member-tabs-bar">
+    <button class="vtab active" data-mpanel="m-panel-upload" onclick="switchMTab(this,'m-panel-upload')">📤 Upload</button>
+    <button class="vtab" data-mpanel="m-panel-mine" onclick="switchMTab(this,'m-panel-mine')">🤳 My Photos</button>
+    <button class="vtab" data-mpanel="m-panel-all" onclick="switchMTab(this,'m-panel-all')">🖼 All Photos</button>
+    <button class="vtab" data-mpanel="m-panel-favs" onclick="switchMTab(this,'m-panel-favs')">⭐ Favourites</button>
+  </div>
+  <!-- UPLOAD TAB -->
+  <div class="tab-panel active" id="m-panel-upload" style="padding:1rem 1rem 2rem">
+    <div id="m-upload-locked" class="member-locked-notice" style="display:none">🔒 Upload is currently disabled. Contact the event organizer.</div>
+    <div id="m-upload-zone-wrap">
+      <div class="upload-zone" id="m-upload-zone" style="margin-bottom:1rem;position:relative">
+        <input type="file" id="m-file-input" multiple accept="image/*" onchange="mHandleFiles(this.files)" style="position:absolute;inset:0;opacity:0;cursor:pointer;height:100%;width:100%">
+        <div style="font-size:32px;margin-bottom:.5rem">📷</div>
+        <div style="font-weight:600;margin-bottom:.25rem">Tap to add photos</div>
+        <div style="font-size:13px;color:var(--muted)">JPG, PNG, WEBP · up to 40MB each</div>
+      </div>
+      <div id="m-upload-actions" style="display:none;gap:8px;margin-bottom:1rem">
+        <button class="btn btn-primary" id="m-start-btn" onclick="mStartUpload()">Upload all</button>
+        <button class="btn btn-sm" id="m-retry-all-btn" onclick="mRetryAllFailed()" style="display:none;align-items:center;gap:4px;background:rgba(99,102,241,0.12);border:1px solid rgba(99,102,241,0.35);color:#818cf8">↻ Retry failed</button>
+        <button class="btn" onclick="mClearQueue()">Clear</button>
+      </div>
+      <div class="progress-bar-container" id="m-progress-bar" style="position:relative;top:0;margin-bottom:.5rem">
+        <div class="progress-track"><div class="progress-fill" id="m-progress-fill" style="width:0%"></div></div>
+        <div class="progress-text" id="m-progress-text"></div>
+      </div>
+      <div id="m-upload-queue" style="display:flex;flex-direction:column;gap:6px"></div>
+    </div>
+    <!-- Quality info notice (populated by JS when portal loads) -->
+    <div id="m-quality-notice" style="display:none;margin-top:1rem;padding:10px 14px;background:var(--bg);border:.5px solid var(--border);border-radius:var(--r);font-size:13px;color:var(--muted)">
+      📷 <span id="m-quality-label"></span> &nbsp;·&nbsp; <em>Ask your Album Manager to change the upload quality setting.</em>
+    </div>
+  </div>
+  <!-- MY PHOTOS TAB -->
+  <div class="tab-panel" id="m-panel-mine" style="padding:1rem 1rem 2rem">
+    <div id="m-mine-welcome" style="text-align:center;padding:2rem 1rem">
+      <div style="font-size:40px;margin-bottom:.75rem">🤳</div>
+      <div style="font-size:17px;font-weight:600;margin-bottom:.5rem">Find your photos</div>
+      <div style="font-size:14px;color:var(--muted);margin-bottom:1.5rem">Take a selfie to find all photos that include you in this event</div>
+      <button class="btn btn-primary" onclick="mStartSelfie()">📷 Scan my face</button>
+      <p style="font-size:12px;color:var(--hint);margin-top:1rem">Your selfie is never stored.</p>
+    </div>
+    <div id="m-mine-camera" style="display:none;position:relative;overflow:hidden;border-radius:12px;margin-bottom:1rem">
+      <video id="m-video" autoplay playsinline muted style="width:100%;border-radius:12px;display:block"></video>
+      <div class="face-guide" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-60%)"></div>
+      <div style="position:absolute;bottom:16px;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:10px">
+        <div style="font-size:13px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7)">Centre your face and tap</div>
+        <button id="m-capture-btn" onclick="mCapturePhoto()" style="width:64px;height:64px;border-radius:50%;background:#fff;border:4px solid rgba(255,255,255,.5);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:28px;box-shadow:0 4px 12px rgba(0,0,0,.35)">📷</button>
+        <button onclick="mCancelCamera()" style="background:rgba(0,0,0,.45);border:none;color:#fff;border-radius:20px;padding:6px 16px;font-size:13px;cursor:pointer">Cancel</button>
+      </div>
+    </div>
+    <div id="m-mine-processing" style="display:none;text-align:center;padding:2rem 1rem">
+      <div style="font-size:36px;margin-bottom:.5rem">🔍</div>
+      <div style="font-size:16px;font-weight:600;margin-bottom:.5rem">Searching…</div>
+      <div style="font-size:13px;color:var(--muted)">Scanning all event photos for your face</div>
+    </div>
+    <div id="m-mine-results" style="display:none">
+      <div class="tab-toolbar">
+        <div class="tab-count" id="m-count-mine"></div>
+        <div style="display:flex;gap:8px">
+          <button class="btn-dl" id="m-btn-dl-mine" style="display:none" onclick="mDownloadAll('mine')">⬇ Download all</button>
+          <button class="btn btn-outline btn-sm" onclick="mStartSelfie()">Search again</button>
+        </div>
+      </div>
+      <div class="photo-grid" id="m-grid-mine"></div>
+      <div id="m-empty-mine" class="empty-state" style="display:none">
+        <div class="empty-icon">😔</div>
+        <div class="empty-title">No photos found</div>
+        <div class="empty-sub">Try with better lighting facing the camera.</div>
+        <button class="btn btn-primary" style="margin:0 auto" onclick="mStartSelfie()">Try again</button>
+      </div>
+    </div>
+    <canvas id="m-canvas" style="display:none"></canvas>
+    <!-- My Uploads sub-section (always shows photos this member uploaded) -->
+    <div id="m-my-uploads-section" style="margin-top:1.5rem">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.75rem">
+        <div style="font-size:14px;font-weight:600">📤 My Uploads</div>
+        <div class="tab-count" id="m-count-uploads"></div>
+      </div>
+      <div class="photo-grid" id="m-grid-uploads"></div>
+      <div id="m-empty-uploads" class="empty-state" style="display:none;padding:1.5rem">
+        <div class="empty-icon" style="font-size:32px">📷</div>
+        <div class="empty-title" style="font-size:14px">No uploads yet</div>
+        <div class="empty-sub">Photos you upload will appear here</div>
+      </div>
+    </div>
+  </div>
+  <!-- ALL PHOTOS TAB -->
+  <div class="tab-panel" id="m-panel-all" style="padding:1rem 1rem 2rem">
+    <div class="tab-toolbar" style="margin-bottom:.5rem">
+      <div class="tab-count" id="m-count-all"></div>
+      <button class="btn-dl" id="m-btn-dl-all" style="display:none" onclick="mDownloadAll('all')">⬇ Download all</button>
+    </div>
+    <div id="m-activity-pill" class="activity-pill" style="display:none">● <span id="m-recent-count"></span> photos added recently</div>
+    <div class="filter-chips" id="m-uploader-chips"></div>
+    <div style="font-size:11px;color:var(--hint);margin-bottom:.5rem" id="m-filter-hint" style="display:none">Tap members to filter · tap again to deselect</div>
+    <div class="photo-grid" id="m-grid-all"></div>
+    <div id="m-empty-all" class="empty-state" style="display:none">
+      <div class="empty-icon">🖼</div>
+      <div class="empty-title">No photos yet</div>
+      <div class="empty-sub">Be the first to upload photos to the group album!</div>
+    </div>
+  </div>
+  <!-- FAVOURITES TAB -->
+  <div class="tab-panel" id="m-panel-favs" style="padding:1rem 1rem 2rem">
+    <div class="fav-subtabs">
+      <button class="fav-subtab active" id="fst-personal" onclick="switchFavSubtab('personal')">❤️ My Favourites</button>
+      <button class="fav-subtab" id="fst-group" onclick="switchFavSubtab('group')">⭐ Group Picks</button>
+    </div>
+    <div id="m-favs-personal">
+      <div class="tab-toolbar">
+        <div class="tab-count" id="m-count-personal-favs"></div>
+        <button class="btn-dl" id="m-btn-dl-personal-favs" style="display:none" onclick="mDownloadAll('personal-favs')">⬇ Download all</button>
+      </div>
+      <div class="photo-grid" id="m-grid-personal-favs"></div>
+      <div id="m-empty-personal-favs" class="empty-state" style="display:none">
+        <div class="empty-icon">❤️</div>
+        <div class="empty-title">No personal favourites yet</div>
+        <div class="empty-sub">Tap ❤ on any photo in All Photos or My Photos to save it here.</div>
+      </div>
+    </div>
+    <div id="m-favs-group" style="display:none">
+      <div class="tab-toolbar">
+        <div class="tab-count" id="m-count-group-favs"></div>
+        <button class="btn-dl" id="m-btn-dl-group-favs" style="display:none" onclick="mDownloadAll('group-favs')">⬇ Download all</button>
+      </div>
+      <div class="photo-grid" id="m-grid-group-favs"></div>
+      <div id="m-empty-group-favs" class="empty-state" style="display:none">
+        <div class="empty-icon">⭐</div>
+        <div class="empty-title">No group picks yet</div>
+        <div class="empty-sub">The organizer hasn't marked any Group Picks yet.</div>
+      </div>
+    </div>
+  </div>
+  <!-- Member Lightbox -->
+  <div class="lb" id="m-lb">
+    <button class="lb-close" onclick="mCloseLb()">✕</button>
+    <button id="m-lb-prev" class="lb-nav lb-nav-prev" onclick="mLbNavigate(-1)" style="display:none">❮</button>
+    <img id="m-lb-img" src="" alt="Photo">
+    <button id="m-lb-next" class="lb-nav lb-nav-next" onclick="mLbNavigate(1)" style="display:none">❯</button>
+    <div class="lb-uploader-caption" id="m-lb-caption"></div>
+    <div class="lb-bar">
+      <button class="lb-btn" id="m-lb-fav-btn" onclick="mToggleLbFav()">❤ Favourite</button>
+      <button class="lb-btn" id="m-lb-del-btn" onclick="mLbDelete()" style="display:none;color:#ff6b6b">🗑 Delete</button>
+      <button class="lb-btn" onclick="mLbDownload()">⬇ Download</button>
+      <button class="lb-btn" onclick="mCloseLb()">Close</button>
+    </div>
+  </div>
+</div>
+
+<script src="script.js"></script>
+
+<footer style="margin-top: auto; padding: 1.5rem 1rem; text-align: center; border-top: 1px solid var(--border); opacity: 0.8;">
+  <div style="font-size: 13px; color: var(--muted); margin-bottom: 6px;">
+    <strong style="color: var(--accent);">EventSnapAI</strong> v1.2.0 by <strong style="font-weight: 600; color:var(--accent);">RaidCloud</strong>
+  </div>
+  <div style="font-size: 12px; color: var(--hint);">
+    <a href="mailto:info@raidcloud.in" style="color: inherit; text-decoration: underline;">info@raidcloud.in</a> • © 2026-27
+  </div>
+</footer>
+
+<script src="/assets/feedback-widget.js"></script>
+</body>
+</html>

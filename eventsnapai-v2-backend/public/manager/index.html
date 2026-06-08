@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RaidCloud EventSnapAI — Manager</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- Access Revoked Overlay -->
+<div class="access-overlay" id="access-overlay">
+  <div class="access-icon">🚫</div>
+  <div class="access-title">Access Blocked</div>
+  <div class="access-sub">Your account has been deactivated by the administrator. Please contact the admin for assistance.</div>
+  <button class="btn btn-primary" onclick="logout()">Return to Login</button>
+</div>
+
+<!-- Session Expired Overlay -->
+<div class="access-overlay" id="session-expired-overlay">
+  <div class="access-icon">⏳</div>
+  <div class="access-title">Session Expired</div>
+  <div class="access-sub">Your session has expired. Please log in again to continue.</div>
+  <button class="btn btn-primary" onclick="logout()">Return to Login</button>
+</div>
+
+<!-- Create Event Modal -->
+<div class="modal-bd" id="create-event-modal">
+  <div class="modal">
+    <div class="modal-title">Create New Event</div>
+    <div id="event-err" class="alert alert-err" style="display:none"></div>
+    <div class="field">
+      <label>Event Name</label>
+      <input type="text" id="new-evt-name" placeholder="E.g. Smith Wedding">
+    </div>
+    <div class="field">
+      <label>Bucket Name <span style="font-weight:400;color:var(--hint)">(auto-filled · lowercase, hyphens)</span></label>
+      <input type="text" id="new-evt-bucket" placeholder="e.g. smith-wedding-2026">
+    </div>
+    <div class="field" style="margin-top:.25rem">
+      <div class="collab-toggle-row" id="collab-toggle-row">
+        <div class="toggle-wrap">
+          <button type="button" class="toggle-switch" id="collab-toggle" onclick="toggleCollabMode()" aria-pressed="false"></button>
+        </div>
+        <div>
+          <div style="font-size:14px;font-weight:600">👥 Collaborative Group Event</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:2px">Members get individual logins, upload their own photos &amp; find themselves in the group album</div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeCreateEvent()">Cancel</button>
+      <button class="btn btn-primary" onclick="submitCreateEvent()">Create Event</button>
+    </div>
+  </div>
+</div>
+
+<!-- Delete Event Modal -->
+<div class="modal-bd" id="delete-event-modal">
+  <div class="modal">
+    <div class="modal-title" style="color:var(--err)">⚠️ Delete Event</div>
+    <p style="font-size:13px;color:var(--muted);margin-bottom:1rem">This will permanently delete the event, all photos, and the associated client account. This action <strong>cannot be undone</strong>.</p>
+    <div id="del-evt-name" style="font-size:14px;font-weight:600;margin-bottom:1rem;padding:.75rem;background:var(--err-l);border-radius:var(--r);color:var(--err)"></div>
+    <div id="delete-event-err" class="alert alert-err" style="display:none"></div>
+    <div class="field">
+      <label>Your Password (to confirm)</label>
+      <input type="password" id="del-evt-password" placeholder="Enter your manager password">
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeDeleteEvent()">Cancel</button>
+      <button class="btn btn-danger" id="del-evt-confirm-btn" onclick="confirmDeleteEvent()">Delete Everything</button>
+    </div>
+  </div>
+</div>
+
+<!-- Upload Complete Modal -->
+<div class="modal-bd" id="upload-done-modal">
+  <div class="modal" style="text-align:center">
+    <div style="font-size:48px;margin-bottom:.5rem">✅</div>
+    <div class="modal-title" style="justify-content:center">Upload Complete</div>
+    <div id="upload-done-summary" style="font-size:14px;color:var(--muted);margin-bottom:1.5rem"></div>
+    <button class="btn btn-primary btn-full" onclick="closeUploadDone()">OK</button>
+  </div>
+</div>
+
+<div class="app">
+<header>
+  <div style="display:flex;align-items:center;gap:10px">
+    <img src="/assets/Raidcloud logo black.png" alt="RaidCloud" style="height:28px">
+    <span style="font-size:14px;color:var(--accent);font-weight:600">EventSnapAI</span>
+    <span style="font-size:12px;color:var(--muted);font-weight:400">Manager</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:10px">
+    <span id="hdr-user" style="font-size:13px;color:var(--muted)"></span>
+    <button id="mgr-bell-btn" onclick="toggleMgrNotifPanel()" style="
+      background:none; border:none; cursor:pointer; position:relative;
+      color:var(--text); font-size:20px; padding:4px 8px;
+    " title="Notifications">
+      🔔
+      <span id="mgr-notif-badge" style="
+        display:none; position:absolute; top:0; right:0;
+        width:9px; height:9px; border-radius:50%; background:#ef4444;
+      "></span>
+    </button>
+    <button class="btn btn-sm" onclick="logout()">Sign out</button>
+  </div>
+</header>
+
+<!-- Sticky progress bar -->
+<div class="progress-bar-container" id="progress-bar">
+  <div class="progress-track"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+  <div class="progress-text" id="progress-text">0 / 0 (0%)</div>
+  <button class="btn btn-sm" id="cancel-btn" onclick="cancelUpload()">Cancel</button>
+</div>
+
+<main id="main-app">
+  <div id="alert-banner" class="alert" style="display:none"></div>
+
+  <div class="section-header">
+    <div class="section-title">My Events</div>
+    <div style="display:flex;gap:8px">
+      <button class="btn btn-sm btn-primary" onclick="openCreateEvent(false)" title="Create a standard photo event">+ Party Event</button>
+      <button class="btn btn-sm" id="create-collab-btn" onclick="openCreateEvent(true)" title="Create a collaborative group event where members get individual logins" style="background:rgba(99,102,241,0.15);color:#818cf8;border:1px solid rgba(99,102,241,0.4)">👥 Collab Event</button>
+    </div>
+  </div>
+  <div id="events-list" class="event-grid"></div>
+
+  <div id="event-detail" style="display:none">
+    <div class="section-header" style="margin-top:1.5rem">
+      <div>
+        <div class="section-title" id="detail-name"></div>
+        <div style="font-size:13px;color:var(--muted);margin-top:2px" id="detail-bucket"></div>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-sm" onclick="closeDetail()">Close</button>
+        <button class="btn btn-sm btn-danger" onclick="openDeleteEvent()" title="Delete this event">🗑 Delete</button>
+      </div>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-card"><div class="stat-value" id="stat-total">—</div><div class="stat-label">Photos</div></div>
+      <div class="stat-card"><div class="stat-value" id="stat-indexed">—</div><div class="stat-label">With Faces</div></div>
+      <div class="stat-card"><div class="stat-value" id="stat-general">—</div><div class="stat-label">General</div></div>
+      <div class="stat-card" id="stat-paid-card" style="display:none"><div class="stat-value" id="stat-paid" style="color:#16a34a">—</div><div class="stat-label">📸 Sold</div></div>
+    </div>
+
+
+    <div class="tabs" id="event-tabs">
+      <button class="tab active" data-tab="upload" onclick="switchTab('upload')">Upload</button>
+      <button class="tab" data-tab="library" onclick="switchTab('library')">Library</button>
+      <button class="tab tab-normal-only" data-tab="general" onclick="switchTab('general')">General 👁</button>
+      <button class="tab" data-tab="favorites" onclick="switchTab('favorites')">Favorites</button>
+      <button class="tab tab-normal-only" data-tab="album" onclick="switchTab('album')">Album 📚</button>
+      <button class="tab tab-collab-only" data-tab="members" onclick="switchTab('members')" style="display:none">Members 👥</button>
+      <button class="tab tab-normal-only" data-tab="clients" onclick="switchTab('clients')">Clients</button>
+      <button class="tab" data-tab="qr" onclick="switchTab('qr')">QR code</button>
+      <button class="tab tab-normal-only" data-tab="revenue" onclick="switchTab('revenue')">💰 Revenue</button>
+    </div>
+
+
+    <div id="tab-upload">
+      <!-- Compression Panel (Premium Feature) — shown above drag-drop box -->
+      <div id="compression-panel" style="display:none;margin-bottom:1rem;background:var(--bg);border:.5px solid var(--border);border-radius:var(--r);padding:1rem">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:.5rem">
+          <div style="font-size:13px;font-weight:600">🎛️ JPEG Compression Quality</div>
+          <div style="font-size:12px;color:var(--muted)">Next upload takes effect, existing photos unchanged</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:.5rem">
+          <span style="font-size:12px;color:var(--muted);width:32px">Low</span>
+          <input type="range" id="quality-slider" min="0" max="100" value="82" step="1"
+            style="flex:1;accent-color:var(--accent)"
+            oninput="updateQualityDisplay(this.value)">
+          <span style="font-size:12px;color:var(--muted);width:40px;text-align:right">High</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+          <div>
+            <span style="font-size:20px;font-weight:700;color:var(--accent)" id="quality-value">82</span>
+            <span style="font-size:12px;color:var(--muted)"> / 100 · Max: </span>
+            <span style="font-size:13px;font-weight:600" id="quality-res">≈ 1920px</span>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button class="btn btn-sm" id="quality-reset-btn" onclick="resetQuality()">Reset to Default</button>
+            <button class="btn btn-sm btn-primary" id="quality-save-btn" onclick="saveQuality()">Apply ✔</button>
+          </div>
+        </div>
+        <div id="quality-save-msg" style="font-size:12px;margin-top:.5rem;display:none"></div>
+      </div>
+      <!-- Premium gate for compression -->
+      <div id="compression-gate" style="display:none;margin-bottom:1rem;background:#d9770610;border:.5px solid #d97706;border-radius:var(--r);padding:.75rem 1rem;font-size:13px;color:#d97706">
+        🔒 Manual JPEG compression is a <strong>premium feature</strong>. Contact your administrator to enable it.
+      </div>
+      <div class="upload-zone" id="upload-zone">
+        <input type="file" id="file-input" multiple accept="image/*" onchange="handleFiles(this.files)">
+        <div class="upload-icon">📷</div>
+        <div class="upload-title">Drop photos here</div>
+        <div class="upload-hint">or tap to browse · JPG, PNG, WEBP · up to 20MB each</div>
+      </div>
+      <div id="upload-actions" style="display:none;gap:8px;margin-top:1rem;flex-wrap:wrap">
+        <button class="btn btn-primary" id="start-btn" onclick="startUpload()">Upload all</button>
+        <button class="btn" onclick="clearQueue()">Clear</button>
+      </div>
+      <div id="upload-queue" class="upload-queue"></div>
+    </div>
+
+    <div id="tab-library" style="display:none">
+      <div id="photo-library"></div>
+    </div>
+
+    <div id="tab-general" style="display:none">
+      <!-- Header -->
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:8px">
+        <div>
+          <div id="general-count" style="font-size:13px;color:var(--muted)"></div>
+          <div style="font-size:12px;color:var(--hint);margin-top:2px">These photos have no detected faces and are shown to every visitor in the General tab.</div>
+        </div>
+      </div>
+      <!-- Visible photos -->
+      <div id="general-visible-section">
+        <div id="general-library"></div>
+      </div>
+      <!-- Hidden photos (collapsed) -->
+      <div id="general-hidden-section" style="display:none;margin-top:1.5rem">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:.75rem;cursor:pointer" onclick="toggleHiddenSection()">
+          <span id="general-hidden-toggle" style="font-size:12px;color:var(--muted)">▶ Hidden from visitors</span>
+          <span id="general-hidden-count" style="font-size:11px;background:var(--surface);padding:2px 8px;border-radius:20px;color:var(--muted)"></span>
+        </div>
+        <div id="general-hidden-library" style="display:none"></div>
+      </div>
+    </div>
+
+    <div id="tab-album" style="display:none">
+      <!-- non-premium gate -->
+      <div id="mgr-album-gate" style="display:none;padding:2rem 1rem;text-align:center">
+        <div style="font-size:40px;margin-bottom:.5rem">🔒</div>
+        <div style="font-weight:600;font-size:15px;margin-bottom:.5rem">Album is a Premium Feature</div>
+        <div style="font-size:13px;color:var(--muted)">Contact your administrator to unlock the shared print album for this account.</div>
+      </div>
+      <!-- album content -->
+      <div id="mgr-album-content" style="display:none">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:8px">
+          <div id="mgr-album-count" style="font-size:13px;color:var(--muted)"></div>
+          <button class="btn btn-sm btn-primary" id="dl-mgr-album" onclick="downloadMgrAlbum()" style="display:none">⬇ Download All</button>
+        </div>
+        <div id="mgr-album-library"></div>
+      </div>
+    </div>
+
+    <div id="tab-favorites" style="display:none">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
+        <div id="mgr-fav-count" style="font-size:13px;color:var(--muted)"></div>
+        <button class="btn btn-sm btn-primary" id="dl-mgr-favs" onclick="downloadMgrFavs()" style="display:none">⬇ Download All</button>
+      </div>
+      <div id="mgr-fav-library"></div>
+    </div>
+
+    <!-- Members tab (collaborative events only) -->
+    <div id="tab-members" style="display:none">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;flex-wrap:wrap;gap:8px">
+        <div>
+          <div style="font-size:15px;font-weight:600">Group Members</div>
+          <div style="font-size:12px;color:var(--muted);margin-top:2px" id="members-count-hint">Up to 25 members · each gets their own login</div>
+        </div>
+        <button class="btn btn-sm btn-primary" onclick="openAddMemberForm()">+ Add Member</button>
+      </div>
+      <div id="add-member-form" class="card" style="display:none;margin-bottom:1rem">
+        <div style="font-size:14px;font-weight:600;margin-bottom:.75rem">Add New Member</div>
+        <div id="add-member-err" class="alert alert-err" style="display:none"></div>
+        <div class="field">
+          <label>Full Name</label>
+          <input type="text" id="m-name" placeholder="e.g. Rahul Kumar">
+        </div>
+        <div class="field">
+          <label>Username <span style="font-weight:400;color:var(--hint)">(for login)</span></label>
+          <input type="text" id="m-user" placeholder="e.g. rahul_k">
+        </div>
+        <div class="field">
+          <label>Password <span style="font-weight:400;color:var(--hint)">(min 6 chars)</span></label>
+          <input type="password" id="m-pass" placeholder="Password">
+        </div>
+        <div style="display:flex;gap:8px;margin-top:.25rem">
+          <button class="btn btn-primary" onclick="saveMember()">Add Member</button>
+          <button class="btn" onclick="closeAddMemberForm()">Cancel</button>
+        </div>
+      </div>
+      <div id="members-list"></div>
+    </div>
+
+    <div id="tab-clients" style="display:none">
+      <div class="card" style="margin-top:1rem;max-width:400px;margin-inline:auto">
+        <div class="section-header" style="margin-bottom:1rem">
+          <div class="section-title" style="font-size:15px">Client Login</div>
+        </div>
+        <div id="client-existing" style="display:none;text-align:center;padding:1rem 0">
+          <div style="font-size:32px;margin-bottom:.5rem">👤</div>
+          <div style="font-size:15px;font-weight:500;margin-bottom:1rem" id="exist-desc">A client login is already configured.</div>
+          <div style="font-family:monospace;font-weight:600;font-size:16px;background:var(--bg);padding:.5rem;border-radius:var(--r);border:.5px solid var(--border)">Username: <span id="exist-user"></span></div>
+          <div style="display:flex;gap:8px;justify-content:center;margin-top:1rem">
+            <button class="btn btn-sm" id="reset-client-pw-btn" onclick="resetClientPw()">🔑 Reset Password</button>
+          </div>
+          <p style="font-size:13px;color:var(--muted);margin-top:.75rem">Only 1 client account is permitted per bucket.</p>
+        </div>
+        <div id="client-form-container">
+          <div id="client-err" class="alert alert-err" style="display:none"></div>
+          <div class="field">
+            <label>Display Name</label>
+            <input type="text" id="client-name" placeholder="e.g. John Doe">
+          </div>
+          <div class="field">
+            <label>Username</label>
+            <input type="text" id="client-user" placeholder="e.g. john_doe">
+          </div>
+          <div class="field">
+            <label>Password <span style="font-weight:400;color:var(--hint)">(min 6 chars)</span></label>
+            <input type="password" id="client-pass" placeholder="Password">
+          </div>
+          <div class="field">
+            <label>Mobile <span style="font-weight:400;color:var(--hint)">(Mandatory)</span></label>
+            <input type="text" id="client-mobile" placeholder="10-digit mobile number">
+          </div>
+          <div class="field">
+            <label>Email <span style="font-weight:400;color:var(--hint)">(Optional)</span></label>
+            <input type="email" id="client-email" placeholder="client@example.com">
+          </div>
+          <button class="btn btn-primary btn-full" id="btn-create-client" onclick="createClient()">Create Login</button>
+          <div id="client-success" class="alert alert-ok" style="display:none;margin-top:1rem">
+            <div>Login created successfully!</div>
+            <div style="font-family:monospace;margin-top:5px;font-weight:600">Username: <span id="succ-user"></span></div>
+            <div style="font-size:12px;color:var(--muted);margin-top:4px">Share this username with the client.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-qr" style="display:none">
+      <div class="qr-box">
+        <div class="qr-wrap">
+          <img id="qr-img" src="" alt="Event QR Code" width="220" height="220" style="display:block;border-radius:8px;border:8px solid #fff;box-shadow:0 2px 12px rgba(0,0,0,.12)">
+          <img class="qr-logo-overlay" src="/assets/Raidcloud logo black.png" alt="RaidCloud">
+        </div>
+        <div class="qr-event-label" id="qr-event-name"></div>
+        <div class="qr-brand-label">EventSnapAI <span style="color:#C9A84C">by RaidCloud</span></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:.75rem">
+          <button class="btn btn-sm" onclick="copyQR()">🔗 Copy</button>
+          <button class="btn btn-sm" onclick="downloadQR()">⬇ Download</button>
+          <button class="btn btn-sm btn-primary" id="share-qr-btn" onclick="shareQR()">📤 Share</button>
+        </div>
+      </div>
+      <p style="font-size:13px;color:var(--muted);margin-top:1rem;text-align:center">Visitors scan this QR code to find their photos at this event.</p>
+    </div>
+
+    <div id="tab-revenue" style="display:none">
+      <div id="revenue-content"><!-- populated by renderRevenueTab() --></div>
+    </div>
+  </div>
+
+</main>
+</div>
+
+  <footer style="margin-top: auto; padding: 1.5rem 1rem; text-align: center; border-top: 1px solid var(--border); opacity: 0.8;">
+    <div style="font-size: 13px; color: var(--muted); margin-bottom: 6px;">
+      <strong style="color: var(--accent);">EventSnapAI</strong> v1.2.0 by <strong style="font-weight: 600; color:var(--accent);">RaidCloud</strong>
+    </div>
+    <div style="font-size: 12px; color: var(--hint);">
+      <a href="mailto:info@raidcloud.in" style="color: inherit; text-decoration: underline;">info@raidcloud.in</a> • © 2026-27
+    </div>
+  </footer>
+
+<script src="script.js"></script>
+<div id="mgr-notif-panel" style="
+  display:none; position:fixed; top:0; right:0; width:360px; height:100vh;
+  background:var(--surface,#1e1e2e); border-left:1px solid var(--border);
+  z-index:9990; overflow-y:auto; padding:24px 20px; box-shadow:-8px 0 32px rgba(0,0,0,0.4);
+">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px">
+    <h3 style="margin:0">Notifications</h3>
+    <button onclick="toggleMgrNotifPanel()" style="background:none;border:none;color:var(--hint);font-size:20px;cursor:pointer">×</button>
+  </div>
+  <div style="display:flex;gap:8px;margin-bottom:16px">
+    <button class="btn btn-sm" onclick="filterMgrNotif('all')" id="mn-filter-all">All</button>
+    <button class="btn btn-sm" onclick="filterMgrNotif('unread')" id="mn-filter-unread">Unread</button>
+    <button class="btn btn-sm" onclick="filterMgrNotif('pinned')" id="mn-filter-pinned">Pinned</button>
+  </div>
+  <div id="mgr-notif-list"></div>
+</div>
+
+<div id="mgr-notif-toast" style="
+  display:none; position:fixed; top:20px; right:20px; z-index:99990;
+  background:var(--surface,#1e1e2e); border:1px solid var(--border); border-radius:12px;
+  padding:14px 18px; max-width:320px; box-shadow:0 8px 32px rgba(0,0,0,0.5);
+  animation: slideInRight 0.3s ease;
+">
+  <div style="display:flex;align-items:flex-start;gap:12px">
+    <span style="font-size:20px">🔔</span>
+    <div style="flex:1">
+      <div id="mgr-toast-title" style="font-weight:600;font-size:14px;color:var(--text)"></div>
+      <div id="mgr-toast-body" style="font-size:13px;color:var(--hint);margin-top:4px"></div>
+    </div>
+    <button onclick="closeMgrToast()" style="background:none;border:none;color:var(--hint);cursor:pointer;font-size:16px">×</button>
+  </div>
+</div>
+<script src="/assets/feedback-widget.js"></script>
+</body>
+</html>

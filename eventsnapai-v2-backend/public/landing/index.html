@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RaidCloud EventSnapAI</title>
+  <meta name="description"
+    content="AI-powered event photo sharing platform by RaidCloud. Managers upload, visitors discover.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+  <div class="bg-glow"></div>
+  <div class="app">
+
+    <header>
+      <div class="logo-area">
+        <img src="/assets/Raidcloud logo black.png" alt="RaidCloud">
+      </div>
+    </header>
+
+    <main class="hero">
+      <div class="hero-badge">AI-Powered Photo Sharing</div>
+      <h1>Welcome to <span class="accent">EventSnapAI</span></h1>
+      <p>Manage event photography with AI-powered face recognition. Upload, organize, and share photos effortlessly.</p>
+
+      <div class="login-cards">
+        <!-- Manager Login -->
+        <div class="login-card">
+          <div class="card-icon blue">📸</div>
+          <div class="card-title">Manager Login</div>
+          <div class="card-desc">For event managers. Access your events, upload photos, and manage albums.</div>
+          <div id="mgr-err" class="login-err"></div>
+          <div class="field">
+            <label>Username</label>
+            <input type="text" id="mgr-user" placeholder="Enter username" autocomplete="username">
+          </div>
+          <div class="field">
+            <label>Password</label>
+            <input type="password" id="mgr-pass" placeholder="Enter password" autocomplete="current-password">
+          </div>
+          <button class="btn btn-primary" onclick="loginManager()">Sign In →</button>
+        </div>
+
+        <!-- User (Client) Login -->
+        <div class="login-card">
+          <div class="card-icon teal">👤</div>
+          <div class="card-title">User Login</div>
+          <div class="card-desc">For event clients. View your event library, manage favorites, and share with your
+            guests.</div>
+          <div id="usr-err" class="login-err"></div>
+          <div class="field">
+            <label>Username</label>
+            <input type="text" id="usr-user" placeholder="Enter username" autocomplete="username">
+          </div>
+          <div class="field">
+            <label>Password</label>
+            <input type="password" id="usr-pass" placeholder="Enter password" autocomplete="current-password">
+          </div>
+          <button class="btn btn-teal" onclick="loginUser()">Sign In →</button>
+        </div>
+      </div>
+    </main>
+
+    <section class="features">
+      <div class="feature-intro">
+        <p><strong>EventSnapAI</strong> is the ultimate face recognition gallery platform designed exclusively for
+          professional photography agencies. Say goodbye to manual sorting and tedious WhatsApp drops.</p>
+        <p style="color:var(--muted);font-size:15px">Empower your clients with a highly personalized, dynamic photo
+          delivery experience.</p>
+      </div>
+      <div class="features-grid">
+        <div class="feature-card">
+          <div class="feature-icon">🚀</div>
+          <div class="feature-title">Lightning Fast Face Match</div>
+          <div class="feature-desc">Using advanced AI, your guests can take a quick selfie and instantly discover all
+            their photos from thousands within seconds.</div>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">🔒</div>
+          <div class="feature-title">Secure & Automated</div>
+          <div class="feature-desc">Upload directories locally and let EventSnapAI automate indexing. High privacy
+            ensures only scanned faces retrieve matches.</div>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon">✨</div>
+          <div class="feature-title">White-Labeled Portals</div>
+          <div class="feature-desc">Beautiful, modern portals tailored for Managers, Clients, and Visitors—all with your
+            own distinct branding and URLs.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="contact-section">
+      <div class="section-header">
+        <h2>Contact Us</h2>
+      </div>
+      <p style="color:var(--muted);font-size:14px;margin-top:1rem">Interested in leveling up your event photography
+        business? Send us a message.</p>
+      <div class="contact-form">
+        <div id="contact-err" class="alert alert-err"
+          style="display:none;margin-bottom:1rem;color:#E24B4A;font-size:13px"></div>
+        <div id="contact-succ" class="alert alert-ok"
+          style="display:none;margin-bottom:1rem;color:#1D9E75;font-size:13px">Message sent successfully! Our team will
+          reach out to you soon.</div>
+        <div class="field">
+          <label>Your Name</label>
+          <input type="text" id="contact-name" placeholder="John Doe">
+        </div>
+        <div class="field">
+          <label>Email or Phone Number</label>
+          <input type="text" id="contact-info" placeholder="johndoe@example.com">
+        </div>
+        <div class="field">
+          <label>Message</label>
+          <textarea id="contact-msg" placeholder="Tell us about your agency..."></textarea>
+        </div>
+        <button class="btn btn-primary" id="btn-submit-contact" style="width:100%" onclick="submitContact()">Send
+          Message</button>
+      </div>
+    </section>
+
+    <footer
+      style="margin-top: 4rem; padding: 2rem; text-align: center; border-top: 1px solid var(--border); background: var(--bg);">
+      <p style="color: var(--muted); font-size: 14px; margin-bottom: 0.5rem;"><strong
+          style="color: var(--primary);">EventSnapAI</strong> v5.3.3 powered by <strong
+          style="color: var(--primary);">RaidCloud</strong></p>
+      <p style="color: var(--muted); font-size: 13px; margin-bottom: 0.5rem;">Contact us at <a
+          href="mailto:info@raidcloud.in"
+          style="color: var(--primary); text-decoration: none; font-weight: 500;">info@raidcloud.in</a></p>
+      <p style="color: var(--hint); font-size: 12px;">© 2026-27 RaidCloud. All rights reserved.</p>
+    </footer>
+
+  </div>
+
+  <script src="script.js"></script>
+</body>
+
+</html>

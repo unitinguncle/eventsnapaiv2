@@ -1,0 +1,229 @@
+# ──────────────────────────────────────────────────────────────────────────────
+# EventSnapAI v2 — VM-2 Portainer Stack
+#
+# Identical to docker-compose-portainer-vm1.yml EXCEPT:
+#   - VM_ID=vm2 on all containers
+#   - Postgres STANDBY (no primary here — standby already runs separately)
+#   - No postgres/pgbouncer/exporter services (already deployed separately on VM-2)
+#     If you want this stack to manage those too, add them back.
+#
+# HOW TO USE: Same as vm1 — in Portainer for the VM-2 environment, use this file.
+# Set VM_ID=vm2 in Portainer environment variables.
+# ──────────────────────────────────────────────────────────────────────────────
+
+networks:
+  eventsnapai-vm:
+    external: true
+
+services:
+
+  # ── Node.js App ─────────────────────────────────────────────────────────────
+  eventsnapai-app:
+    image: unitinguncle/eventsnapaiv2-app:latest
+    container_name: eventsnapai-app
+    restart: always
+    networks:
+      - eventsnapai-vm
+    ports:
+      - "0.0.0.0:3002:3002"
+      - "0.0.0.0:9091:9091"
+    volumes:
+      - /opt/eventsnapai/tmp:/tmp/evsnap
+    environment:
+      - NODE_ENV=${NODE_ENV}
+      - PORT=${PORT}
+      - PROMETHEUS_METRICS_PORT=${PROMETHEUS_METRICS_PORT}
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS}
+      - ADMIN_API_KEY=${ADMIN_API_KEY}
+      - DELETE_API_KEY=${DELETE_API_KEY}
+      - JWT_SECRET=${JWT_SECRET}
+      - JWT_EXPIRES_IN=${JWT_EXPIRES_IN}
+      - VISITOR_JWT_EXPIRES_IN=${VISITOR_JWT_EXPIRES_IN}
+      - POSTGRES_PRIMARY_URL=${POSTGRES_PRIMARY_URL}
+      - POSTGRES_REPLICA_URL=${POSTGRES_REPLICA_URL}
+      - POSTGRES_REPLICA_LAG_THRESHOLD_MS=${POSTGRES_REPLICA_LAG_THRESHOLD_MS}
+      - REPLICA_LAG_CACHE_TTL_S=${REPLICA_LAG_CACHE_TTL_S}
+      - HNSW_EF_SEARCH=${HNSW_EF_SEARCH}
+      - VM_ID=vm2
+      - REDIS_HOST=${REDIS_HOST}
+      - REDIS_PORT=${REDIS_PORT}
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+      - REDIS_DB_COMPRESS=${REDIS_DB_COMPRESS}
+      - REDIS_DB_INDEX=${REDIS_DB_INDEX}
+      - REDIS_DB_DEDUP=${REDIS_DB_DEDUP}
+      - REDIS_DB_SOCKETIO=${REDIS_DB_SOCKETIO}
+      - REDIS_DB_LAG=${REDIS_DB_LAG}
+      - DEDUP_TTL_SECONDS=${DEDUP_TTL_SECONDS}
+      - SEAWEEDFS_MASTER=${SEAWEEDFS_MASTER}
+      - SEAWEEDFS_FILER=${SEAWEEDFS_FILER}
+      - SEAWEEDFS_S3_ENDPOINT=${SEAWEEDFS_S3_ENDPOINT}
+      - SEAWEEDFS_ACCESS_KEY=${SEAWEEDFS_ACCESS_KEY}
+      - SEAWEEDFS_SECRET_KEY=${SEAWEEDFS_SECRET_KEY}
+      - SEAWEEDFS_REGION=${SEAWEEDFS_REGION}
+      - SEAWEEDFS_DEFAULT_BUCKET=${SEAWEEDFS_DEFAULT_BUCKET}
+      - PRESIGNED_URL_EXPIRY=${PRESIGNED_URL_EXPIRY}
+      - INSIGHTFACE_URL=${INSIGHTFACE_URL}
+      - FACE_DISTANCE_THRESHOLD=${FACE_DISTANCE_THRESHOLD}
+      - UPLOAD_MAX_FILES_PER_BATCH=${UPLOAD_MAX_FILES_PER_BATCH}
+      - UPLOAD_MAX_FILE_SIZE_MB=${UPLOAD_MAX_FILE_SIZE_MB}
+      - UPLOAD_MAX_QUEUE_DEPTH=${UPLOAD_MAX_QUEUE_DEPTH}
+      - SMTP_HOST=${SMTP_HOST}
+      - SMTP_PORT=${SMTP_PORT}
+      - SMTP_SECURE=${SMTP_SECURE}
+      - SMTP_USER=${SMTP_USER}
+      - SMTP_PASS=${SMTP_PASS}
+      - ALERT_EMAIL_TO=${ALERT_EMAIL_TO}
+      - RAZORPAY_KEY_ID=${RAZORPAY_KEY_ID}
+      - RAZORPAY_KEY_SECRET=${RAZORPAY_KEY_SECRET}
+      - EXPO_ACCESS_TOKEN=${EXPO_ACCESS_TOKEN}
+      - BULL_BOARD_USERNAME=${BULL_BOARD_USERNAME}
+      - BULL_BOARD_PASSWORD=${BULL_BOARD_PASSWORD}
+
+  # ── Compression Worker ───────────────────────────────────────────────────────
+  eventsnapai-worker-compress:
+    image: unitinguncle/eventsnapaiv2-worker:latest
+    container_name: eventsnapai-worker-compress
+    restart: always
+    networks:
+      - eventsnapai-vm
+    ports:
+      - "0.0.0.0:9092:9092"
+    volumes:
+      - /opt/eventsnapai/tmp:/tmp/evsnap
+    environment:
+      - WORKER_TYPE=compression
+      - WORKER_METRICS_PORT=9092
+      - VM_ID=vm2
+      - NODE_ENV=${NODE_ENV}
+      - POSTGRES_PRIMARY_URL=${POSTGRES_PRIMARY_URL}
+      - POSTGRES_REPLICA_URL=${POSTGRES_REPLICA_URL}
+      - REDIS_HOST=${REDIS_HOST}
+      - REDIS_PORT=${REDIS_PORT}
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+      - REDIS_DB_COMPRESS=${REDIS_DB_COMPRESS}
+      - REDIS_DB_INDEX=${REDIS_DB_INDEX}
+      - REDIS_DB_DEDUP=${REDIS_DB_DEDUP}
+      - REDIS_DB_SOCKETIO=${REDIS_DB_SOCKETIO}
+      - REDIS_DB_LAG=${REDIS_DB_LAG}
+      - DEDUP_TTL_SECONDS=${DEDUP_TTL_SECONDS}
+      - SEAWEEDFS_S3_ENDPOINT=${SEAWEEDFS_S3_ENDPOINT}
+      - SEAWEEDFS_ACCESS_KEY=${SEAWEEDFS_ACCESS_KEY}
+      - SEAWEEDFS_SECRET_KEY=${SEAWEEDFS_SECRET_KEY}
+      - SEAWEEDFS_REGION=${SEAWEEDFS_REGION}
+      - SEAWEEDFS_DEFAULT_BUCKET=${SEAWEEDFS_DEFAULT_BUCKET}
+      - COMPRESSION_CONCURRENCY=${COMPRESSION_CONCURRENCY}
+      - WORKER_TEMP_DIR=${WORKER_TEMP_DIR}
+      - WORKER_TEMP_MAX_AGE_HOURS=${WORKER_TEMP_MAX_AGE_HOURS}
+      - QUALITY_STANDARD_WIDTH=${QUALITY_STANDARD_WIDTH}
+      - QUALITY_STANDARD_JPEG=${QUALITY_STANDARD_JPEG}
+      - QUALITY_HIGH_WIDTH=${QUALITY_HIGH_WIDTH}
+      - QUALITY_HIGH_JPEG=${QUALITY_HIGH_JPEG}
+      - QUALITY_PREMIUM_JPEG=${QUALITY_PREMIUM_JPEG}
+      - QUALITY_PREMIUM_THUMB_JPEG=${QUALITY_PREMIUM_THUMB_JPEG}
+      - SMTP_HOST=${SMTP_HOST}
+      - SMTP_PORT=${SMTP_PORT}
+      - SMTP_SECURE=${SMTP_SECURE}
+      - SMTP_USER=${SMTP_USER}
+      - SMTP_PASS=${SMTP_PASS}
+      - ALERT_EMAIL_TO=${ALERT_EMAIL_TO}
+      - ALERT_EMAIL_COMPRESS_FAILURE=${ALERT_EMAIL_COMPRESS_FAILURE}
+      - JWT_SECRET=${JWT_SECRET}
+
+  # ── Indexing Worker ──────────────────────────────────────────────────────────
+  eventsnapai-worker-index:
+    image: unitinguncle/eventsnapaiv2-worker:latest
+    container_name: eventsnapai-worker-index
+    restart: always
+    networks:
+      - eventsnapai-vm
+    ports:
+      - "0.0.0.0:9093:9093"
+    volumes:
+      - /opt/eventsnapai/tmp:/tmp/evsnap
+    environment:
+      - WORKER_TYPE=indexing
+      - WORKER_METRICS_PORT=9093
+      - VM_ID=vm2
+      - NODE_ENV=${NODE_ENV}
+      - POSTGRES_PRIMARY_URL=${POSTGRES_PRIMARY_URL}
+      - POSTGRES_REPLICA_URL=${POSTGRES_REPLICA_URL}
+      - REDIS_HOST=${REDIS_HOST}
+      - REDIS_PORT=${REDIS_PORT}
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
+      - REDIS_DB_COMPRESS=${REDIS_DB_COMPRESS}
+      - REDIS_DB_INDEX=${REDIS_DB_INDEX}
+      - REDIS_DB_DEDUP=${REDIS_DB_DEDUP}
+      - REDIS_DB_SOCKETIO=${REDIS_DB_SOCKETIO}
+      - REDIS_DB_LAG=${REDIS_DB_LAG}
+      - SEAWEEDFS_S3_ENDPOINT=${SEAWEEDFS_S3_ENDPOINT}
+      - SEAWEEDFS_ACCESS_KEY=${SEAWEEDFS_ACCESS_KEY}
+      - SEAWEEDFS_SECRET_KEY=${SEAWEEDFS_SECRET_KEY}
+      - SEAWEEDFS_REGION=${SEAWEEDFS_REGION}
+      - SEAWEEDFS_DEFAULT_BUCKET=${SEAWEEDFS_DEFAULT_BUCKET}
+      - INSIGHTFACE_URL=${INSIGHTFACE_URL}
+      - INDEXING_CONCURRENCY=${INDEXING_CONCURRENCY}
+      - WORKER_TEMP_DIR=${WORKER_TEMP_DIR}
+      - SMTP_HOST=${SMTP_HOST}
+      - SMTP_PORT=${SMTP_PORT}
+      - SMTP_SECURE=${SMTP_SECURE}
+      - SMTP_USER=${SMTP_USER}
+      - SMTP_PASS=${SMTP_PASS}
+      - ALERT_EMAIL_TO=${ALERT_EMAIL_TO}
+      - ALERT_EMAIL_INDEX_FAILURE=${ALERT_EMAIL_INDEX_FAILURE}
+      - JWT_SECRET=${JWT_SECRET}
+
+  # ── InsightFace Sidecar ──────────────────────────────────────────────────────
+  insightface-sidecar:
+    image: unitinguncle/eventsnapaiv2-insightface:latest
+    container_name: insightface-sidecar
+    restart: always
+    networks:
+      - eventsnapai-vm
+    ports:
+      - "0.0.0.0:8001:8001"
+    volumes:
+      - /opt/eventsnapai/models:/models/insightface
+    environment:
+      - CTX_ID=${CTX_ID}
+      - UVICORN_WORKERS=${UVICORN_WORKERS}
+      - DET_THRESHOLD=${DET_THRESHOLD}
+      - DET_SIZE=${DET_SIZE}
+      - INSIGHTFACE_MODEL_DIR=/models/insightface
+
+  # ── node_exporter ────────────────────────────────────────────────────────────
+  eventsnapai-node-exporter:
+    image: prom/node-exporter:v1.8.0
+    container_name: eventsnapai-node-exporter
+    restart: always
+    network_mode: host
+    pid: host
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+    command:
+      - --path.procfs=/host/proc
+      - --path.sysfs=/host/sys
+      - --path.rootfs=/rootfs
+      - --web.listen-address=:9100
+      - --collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)
+
+  # ── cAdvisor ─────────────────────────────────────────────────────────────────
+  eventsnapai-cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    container_name: eventsnapai-cadvisor
+    restart: always
+    networks:
+      - eventsnapai-vm
+    ports:
+      - "0.0.0.0:8080:8080"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+      - /dev/disk:/dev/disk:ro
+    command:
+      - --housekeeping_interval=30s
+      - --docker_only=true
+    privileged: true
